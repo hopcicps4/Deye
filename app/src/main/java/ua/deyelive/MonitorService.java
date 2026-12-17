@@ -5,7 +5,7 @@ import android.os.IBinder;
 import java.util.concurrent.*;
 public class MonitorService extends Service {
     static volatile boolean running=false;
-    ScheduledExecutorService scheduler;
+    ScheduledExecutorService scheduler, schedules;
     private static final int NOTIFICATION=77;
     private Notification notification(String message){
         Intent open=new Intent(this,MainActivity.class);
@@ -24,8 +24,9 @@ public class MonitorService extends Service {
         if(scheduler==null){scheduler=Executors.newSingleThreadScheduledExecutor();scheduler.scheduleWithFixedDelay(()->{
             Store.refresh(this);LiveWidget.render(this);m.notify(NOTIFICATION,notification(Store.status(this)));
         },0,30,TimeUnit.SECONDS);}
+        if(schedules==null){schedules=Executors.newSingleThreadScheduledExecutor();schedules.scheduleWithFixedDelay(()->{Outages.refresh(this);LiveWidget.render(this);},0,300,TimeUnit.SECONDS);}
         return START_NOT_STICKY;
     }
-    @Override public void onDestroy(){running=false;if(scheduler!=null)scheduler.shutdownNow();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    @Override public void onDestroy(){running=false;if(scheduler!=null)scheduler.shutdownNow();if(schedules!=null)schedules.shutdownNow();stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
     @Override public IBinder onBind(Intent i){return null;}
 }
