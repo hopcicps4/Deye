@@ -1,0 +1,57 @@
+package ua.deyelive;
+import android.Manifest;
+import android.app.*;
+import android.appwidget.AppWidgetManager;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.os.*;
+import android.text.InputType;
+import android.widget.*;
+public class MainActivity extends Activity {
+    final int TEXT=0xffe1ebf5,MUTED=0xffa7b8cc,GREEN=0xff5be4a2;
+    LinearLayout body; EditText ip,serial,port,unit; TextView reading,status; Button test,start;
+    final Handler handler=new Handler(Looper.getMainLooper());
+    final Runnable uiTick=new Runnable(){public void run(){showReading();handler.postDelayed(this,2000);}};
+    int dp(int v){return (int)(getResources().getDisplayMetrics().density*v+0.5f);}
+    TextView text(String s,int size,int color){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setPadding(0,dp(6),0,dp(6));body.addView(v);return v;}
+    EditText field(String label,String value,boolean number){text(label,13,MUTED);EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(TEXT);e.setInputType(number?InputType.TYPE_CLASS_NUMBER:InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);e.setText(value);body.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
+    Button button(String label,Runnable click){Button b=new Button(this);b.setText(label);b.setAllCaps(false);body.addView(b,new LinearLayout.LayoutParams(-1,-2));b.setOnClickListener(v->click.run());return b;}
+    @Override public void onCreate(Bundle s){super.onCreate(s);ScrollView scroll=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(22),dp(20),dp(22),dp(20));body.setBackgroundColor(0xff111b29);scroll.addView(body);setContentView(scroll);
+        text("DEYE LIVE",28,GREEN);text("Локальный мониторинг · SOLARMAN V5",14,MUTED);reading=text("—",23,TEXT);status=text("",13,MUTED);
+        SharedPreferences p=Store.prefs(this);
+        text("Подключение · Deye Hybrid 1PH",19,TEXT);
+        ip=field("IP логгера (как в SunPulse)",p.getString("ip",""),false);ip.setHint("192.168.1.x");
+        port=field("TCP-порт",String.valueOf(p.getInt("port",8899)),true);
+        serial=field("Серийный номер логгера",p.getLong("serial",0)==0?"":String.valueOf(p.getLong("serial",0)),true);
+        unit=field("Modbus ID",String.valueOf(p.getInt("unit",1)),true);
+        test=button("Сохранить и проверить связь",this::testConnection);
+        start=button("Включить автообновление (30 сек)",this::toggleMonitoring);
+        button("Добавить виджет на рабочий стол",()->{
+            AppWidgetManager m=AppWidgetManager.getInstance(this);
+            if(m.isRequestPinAppWidgetSupported())m.requestPinAppWidget(new ComponentName(this,LiveWidget.class),null,null);
+            else Toast.makeText(this,"Главный экран → Виджеты → Deye Live",Toast.LENGTH_LONG).show();
+        });
+        text("Только чтение. Введите параметры работающего SunPulse. Для обновления в фоне разрешите автозапуск в EMUI. Без автообновления: кнопка ↻ и периодические обновления Android. При потере связи остаются последние данные с временем.",13,MUTED);
+        showReading();
+    }
+    boolean save(){
+        try {
+            String address=ip.getText().toString().trim();String[] parts=address.split("\\.",-1);
+            if(parts.length!=4)throw new Exception("Введите IPv4 логгера");int[] a=new int[4];for(int i=0;i<4;i++){if(!parts[i].matches("[0-9]{1,3}"))throw new Exception("Неверный IP");a[i]=Integer.parseInt(parts[i]);if(a[i]>255)throw new Exception("Неверный IP");}
+            if(!(a[0]==10||a[0]==192&&a[1]==168||a[0]==172&&a[1]>=16&&a[1]<=31))throw new Exception("Нужен локальный IP (10.x, 172.16–31.x, 192.168.x)");
+            int pt=Integer.parseInt(port.getText().toString()),u=Integer.parseInt(unit.getText().toString());long sn=Long.parseLong(serial.getText().toString());
+            if(pt<1||pt>65535||u<1||u>247||sn<1||sn>0xffffffffL)throw new Exception("Проверьте порт, серийный номер и Modbus ID");
+            SharedPreferences p=Store.prefs(this);
+            if(!address.equals(p.getString("ip",""))||pt!=p.getInt("port",8899)||sn!=p.getLong("serial",0)||u!=p.getInt("unit",1))Store.saveConfig(this,address,pt,sn,u);
+            return true;
+        }catch(Exception e){Toast.makeText(this,e.getMessage()==null?"Проверьте параметры":e.getMessage(),Toast.LENGTH_LONG).show();return false;}
+    }
+    void testConnection(){if(!save())return;test.setEnabled(false);status.setText("Проверяем связь…");new Thread(()->{boolean ok=Store.refresh(this);LiveWidget.render(this);runOnUiThread(()->{test.setEnabled(true);showReading();Toast.makeText(this,ok?"Связь установлена":"Нет связи. Проверьте IP и закройте SunPulse.",Toast.LENGTH_LONG).show();});}).start();}
+    void toggleMonitoring(){if(MonitorService.running){stopService(new Intent(this,MonitorService.class));return;}if(!save())return;
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},9);
+        startForegroundService(new Intent(this,MonitorService.class));
+    }
+    void showReading(){if(reading==null)return;SharedPreferences p=Store.prefs(this);if(p.getLong("time",0)>0){reading.setText("АКБ  "+p.getInt("soc",0)+"%\nСолнце  "+Store.watts(p.getInt("pv",0))+"\nДом  "+Store.watts(p.getInt("load",0))+"\nСеть  "+Math.round(p.getFloat("volts",0))+" В · "+Store.signed(p.getInt("grid",0)));}else reading.setText("АКБ —%\nСолнце —\nДом —\nСеть —");String err=p.getString("error","");status.setText(Store.status(this)+(err.isEmpty()?"":"\n"+err));start.setText(MonitorService.running?"Остановить автообновление":"Включить автообновление (30 сек)");}
+    @Override protected void onResume(){super.onResume();handler.post(uiTick);}
+    @Override protected void onPause(){handler.removeCallbacks(uiTick);super.onPause();}
+}
