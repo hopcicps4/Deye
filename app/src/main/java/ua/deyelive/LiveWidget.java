@@ -19,11 +19,13 @@ public class LiveWidget extends AppWidgetProvider {
             int soc=p.getInt("soc",0);
             v.setTextViewText(R.id.soc,has&&soc>=0&&soc<=100?soc+"%":"—");
             v.setTextColor(R.id.soc,has&&soc>=0&&soc<=20?0xffffaa80:0xff5be4a2);
-            v.setTextViewText(R.id.pv,has?compact(p.getInt("pv",Cloud.MISSING),false):"—");
-            v.setTextViewText(R.id.load,has?compact(p.getInt("load",Cloud.MISSING),false):"—");
-            v.setTextViewText(R.id.grid,has?compact(p.getInt("grid",Cloud.MISSING),true):"—");
+            metric(v,R.id.pv,R.id.pv_unit,has?p.getInt("pv",Cloud.MISSING):Cloud.MISSING,false);
+            metric(v,R.id.load,R.id.load_unit,has?p.getInt("load",Cloud.MISSING):Cloud.MISSING,false);
+            metric(v,R.id.grid,R.id.grid_unit,has?p.getInt("grid",Cloud.MISSING):Cloud.MISSING,true);
+            v.setTextViewText(R.id.soc_unit,"заряд");
             v.setTextViewText(R.id.status,Store.status(c));
             v.setTextViewText(R.id.actual,actual);v.setTextColor(R.id.actual,actualColor);
+            v.setTextViewText(R.id.voltage,!Store.cloud(c)&&fresh&&p.contains("volts")?Math.round(p.getFloat("volts",0))+" В · факт":"Нет свежего напряжения");
             boolean known=actualColor!=Outages.GRAY;boolean on=actualColor==Outages.GREEN;
             v.setInt(R.id.state_panel,"setBackgroundResource",!known?R.drawable.premium_unknown:on?R.drawable.premium_on:R.drawable.premium_off);
             v.setImageViewResource(R.id.plug,!known?R.drawable.plug_unknown:on?R.drawable.plug_on:R.drawable.plug_off);
@@ -32,6 +34,8 @@ public class LiveWidget extends AppWidgetProvider {
             EventLabel event=EventLabel.from(schedule.next);
             v.setTextViewText(R.id.event_time,event.time);
             v.setTextViewText(R.id.schedule_next,event.label);
+            v.setTextViewText(R.id.countdown,event.countdown(java.time.ZonedDateTime.now(Outages.KYIV)));
+            v.setTextColor(R.id.event_time,event.label.startsWith("Отключение")?Outages.RED:event.label.startsWith("Включение")?Outages.GREEN:event.label.startsWith("Возможен")?Outages.YELLOW:0xfff2f7ff);
             v.setTextViewText(R.id.schedule_info,schedule.info);
             Intent open=new Intent(c,MainActivity.class);open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
             v.setOnClickPendingIntent(R.id.root,PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
@@ -39,6 +43,7 @@ public class LiveWidget extends AppWidgetProvider {
             m.updateAppWidget(id,v);
         }
     }
+    static void metric(RemoteViews v,int valueId,int unitId,int n,boolean signed){boolean valid=n!=Cloud.MISSING;String s=valid?compact(n,signed):"—";int space=s.lastIndexOf(' ');v.setTextViewText(valueId,space<0?s:s.substring(0,space));v.setTextViewText(unitId,space<0?"":s.substring(space+1));}
     static String compact(int n,boolean signed){if(n==Cloud.MISSING)return "—";if(Math.abs((long)n)>=1000)return String.format(java.util.Locale.ROOT,"%s%.2f кВт",signed&&n>0?"+":"",n/1000.0).replace('.',',');return (signed&&n>0?"+":"")+n+" Вт";}
     private void updateAsync(Context c) {
         Context app=c.getApplicationContext();PendingResult result=goAsync();

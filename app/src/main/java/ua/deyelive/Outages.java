@@ -15,7 +15,7 @@ final class Outages {
     static int group(Context c){return prefs(c).getInt("group",0);}
     static synchronized void select(Context c,int group){if(group!=group(c))prefs(c).edit().clear().putInt("group",group).apply();}
     static String fetch(String url)throws Exception{
-        HttpsURLConnection h=(HttpsURLConnection)new URL(url).openConnection();h.setConnectTimeout(5000);h.setReadTimeout(5000);h.setInstanceFollowRedirects(false);h.setRequestProperty("User-Agent","DeyeLive/0.4 (personal schedule viewer)");h.setRequestProperty("Accept","text/html");
+        HttpsURLConnection h=(HttpsURLConnection)new URL(url).openConnection();h.setConnectTimeout(5000);h.setReadTimeout(5000);h.setInstanceFollowRedirects(false);h.setRequestProperty("User-Agent","DeyeLive/0.5 (personal schedule viewer)");h.setRequestProperty("Accept","text/html");
         try{int code=h.getResponseCode();if(code!=200)throw new IOException("HTTP "+code);
         try(InputStream in=h.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>2000000)throw new IOException("Большой ответ");out.write(b,0,n);}return out.toString("UTF-8");}}finally{h.disconnect();}
     }
