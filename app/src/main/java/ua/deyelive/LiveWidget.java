@@ -26,7 +26,7 @@ public class LiveWidget extends AppWidgetProvider {
             boolean stale=has&&(!p.getString("error","").isEmpty()||System.currentTimeMillis()-updated>(Store.cloud(c)?900000L:120000L));
             String stamp=has?new java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(updated)):"";
             v.setTextViewText(R.id.status,!has?"Нет данных":(stale?"Данные устарели · ":"Обновлено · ")+stamp);
-            v.setTextColor(R.id.status,stale?Outages.YELLOW:0xffb9c8d8);
+            v.setTextColor(R.id.status,stale?Outages.YELLOW:0xffe0e9f4);
             v.setTextViewText(R.id.actual,actual);v.setTextColor(R.id.actual,actualColor==Outages.GREEN?0xffa9ebcb:actualColor==Outages.RED?0xffffad98:0xffd5dfeb);
             v.setTextViewText(R.id.voltage,!Store.cloud(c)&&fresh&&p.contains("volts")?Math.round(p.getFloat("volts",0))+" В":"Напряжение —");
             boolean known=actualColor!=Outages.GRAY;boolean on=actualColor==Outages.GREEN;
