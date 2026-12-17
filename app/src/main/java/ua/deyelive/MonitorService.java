@@ -20,7 +20,7 @@ public class MonitorService extends Service {
         if(intent!=null && "stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         NotificationManager m=getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel("deye_live","Обновление виджета",NotificationManager.IMPORTANCE_LOW));
-        startForeground(NOTIFICATION,notification("Локальная сеть · каждые 30 секунд"));running=true;
+        startForeground(NOTIFICATION,notification("Wi-Fi 30 сек · облако 5 мин"));running=true;
         if(scheduler==null){scheduler=Executors.newSingleThreadScheduledExecutor();scheduler.scheduleWithFixedDelay(()->{
             Store.refresh(this);LiveWidget.render(this);m.notify(NOTIFICATION,notification(Store.status(this)));
         },0,30,TimeUnit.SECONDS);}
