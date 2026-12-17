@@ -9,7 +9,7 @@ import android.text.InputType;
 import android.widget.*;
 public class MainActivity extends Activity {
     final int TEXT=0xffe1ebf5,MUTED=0xffa7b8cc,GREEN=0xff5be4a2;
-    LinearLayout body; EditText ip,serial,port,unit,email,appId,appSecret,password,station; LinearLayout localFields,cloudFields; Switch cloudMode; TextView reading,status; Button test,start; Spinner outageGroup; TextView outageSummary;
+    LinearLayout body; EditText ip,serial,port,unit,email,appId,appSecret,password,station; LinearLayout localFields,cloudFields; Switch cloudMode; TextView reading,status; Button test,start; Spinner outageGroup; TextView outageSummary; ImageView dailyBar;
     final Handler handler=new Handler(Looper.getMainLooper());
     final Runnable uiTick=new Runnable(){public void run(){showReading();handler.postDelayed(this,2000);}};
     int dp(int v){return (int)(getResources().getDisplayMetrics().density*v+0.5f);}
@@ -38,6 +38,11 @@ public class MainActivity extends Activity {
         outageGroup=new Spinner(this);String[] groups=new String[19];groups[0]="Не выбрана";for(int i=1;i<groups.length;i++)groups[i]="Группа "+i;
         ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,groups);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);outageGroup.setAdapter(adapter);outageGroup.setSelection(Math.max(0,Math.min(18,Outages.group(this))));body.addView(outageGroup);
         outageSummary=text("",14,MUTED);
+        dailyBar=new ImageView(this);dailyBar.setScaleType(ImageView.ScaleType.FIT_XY);dailyBar.setContentDescription("График на сутки");body.addView(dailyBar,new LinearLayout.LayoutParams(-1,dp(12)));
+        text("00:00              06:00              12:00              18:00              24:00",10,MUTED);
+        Switch lockCard=new Switch(this);lockCard.setText("Тихая карточка на экране блокировки");lockCard.setChecked(Store.prefs(this).getBoolean("lock_card",false));body.addView(lockCard);
+        lockCard.setOnCheckedChangeListener((v,on)->{Store.prefs(this).edit().putBoolean("lock_card",on).apply();if(MonitorService.running)startService(new Intent(this,MonitorService.class));});
+        text("Карточка использует одно системное уведомление службы, без звука, вибрации и предупреждений. Если выключена, данные на экране блокировки скрыты. Видимость зависит от EMUI.",12,MUTED);
         button("Сохранить группу и обновить график",()->{int g=outageGroup.getSelectedItemPosition();new Thread(()->{Outages.select(this,g);Outages.refresh(this);LiveWidget.render(this);runOnUiThread(this::showReading);}).start();});
         text("График — план, не гарантия. Фактическое наличие сети определяется по свежему напряжению Deye, когда оно доступно.",12,MUTED);
         test=button("Сохранить и проверить связь",this::testConnection);
@@ -74,7 +79,7 @@ public class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},9);
         startForegroundService(new Intent(this,MonitorService.class));
     }
-    void showReading(){if(reading==null)return;if(outageSummary!=null){Outages.View v=Outages.view(this);outageSummary.setText(v.line+"\n"+v.next+"\n"+v.info);outageSummary.setTextColor(v.color);}SharedPreferences p=Store.prefs(this);if(p.getLong("time",0)>0){reading.setText("АКБ  "+(p.getInt("soc",Cloud.MISSING)==Cloud.MISSING?"—":p.getInt("soc",0)+"%")+"\nСолнце  "+Store.watts(p.getInt("pv",Cloud.MISSING))+"\nДом  "+Store.watts(p.getInt("load",Cloud.MISSING))+"\nСеть  "+(Store.cloud(this)?"":Math.round(p.getFloat("volts",0))+" В · ")+Store.signed(p.getInt("grid",Cloud.MISSING)));}else reading.setText("АКБ —%\nСолнце —\nДом —\nСеть —");String err=p.getString("error","");status.setText(Store.status(this)+(err.isEmpty()?"":"\n"+err));start.setText(MonitorService.running?"Остановить автообновление":"Включить автообновление");}
+    void showReading(){if(reading==null)return;if(outageSummary!=null){Outages.View v=Outages.view(this);outageSummary.setText(v.line+"\n"+v.next+"\n"+v.info);outageSummary.setTextColor(v.color);if(dailyBar!=null)dailyBar.setImageBitmap(Outages.bar(v));}SharedPreferences p=Store.prefs(this);if(p.getLong("time",0)>0){reading.setText("АКБ  "+(p.getInt("soc",Cloud.MISSING)==Cloud.MISSING?"—":p.getInt("soc",0)+"%")+"\nСолнце  "+Store.watts(p.getInt("pv",Cloud.MISSING))+"\nДом  "+Store.watts(p.getInt("load",Cloud.MISSING))+"\nСеть  "+(Store.cloud(this)?"":Math.round(p.getFloat("volts",0))+" В · ")+Store.signed(p.getInt("grid",Cloud.MISSING)));}else reading.setText("АКБ —%\nСолнце —\nДом —\nСеть —");String err=p.getString("error","");status.setText(Store.status(this)+(err.isEmpty()?"":"\n"+err));start.setText(MonitorService.running?"Остановить автообновление":"Включить автообновление");}
     @Override protected void onResume(){super.onResume();handler.post(uiTick);}
     @Override protected void onPause(){handler.removeCallbacks(uiTick);super.onPause();}
 }
