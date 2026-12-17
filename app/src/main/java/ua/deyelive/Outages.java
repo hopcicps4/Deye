@@ -8,7 +8,8 @@ import java.time.format.DateTimeFormatter;
 import javax.net.ssl.HttpsURLConnection;
 final class Outages {
     static final String URL="https://oblenergo.cv.ua/shutdowns/";
-    static final ZoneId KYIV=ZoneId.of("Europe/Kyiv");
+    static final ZoneId KYIV=kyivZone();
+    static ZoneId kyivZone(){try{return ZoneId.of("Europe/Kyiv");}catch(java.time.DateTimeException e){return ZoneId.of("Europe/Kiev");}}
     static final int GREEN=0xff5be4a2,RED=0xfff58d89,YELLOW=0xffffd27d,GRAY=0xff72869b;
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("outages",0);}
     static int group(Context c){return prefs(c).getInt("group",0);}
