@@ -17,35 +17,46 @@ public class LiveWidget extends AppWidgetProvider {
         for(int id:ids) {
             RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget);
             int soc=p.getInt("soc",0);
-            v.setTextViewText(R.id.soc,has&&soc>=0&&soc<=100?soc+"%":"—");
-            v.setTextColor(R.id.soc,has&&soc>=0&&soc<=20?0xffffaa80:0xffb3f5d3);
-            metric(v,R.id.pv,R.id.pv_unit,has?p.getInt("pv",Cloud.MISSING):Cloud.MISSING,false);
-            metric(v,R.id.load,R.id.load_unit,has?p.getInt("load",Cloud.MISSING):Cloud.MISSING,false);
-            metric(v,R.id.grid,R.id.grid_unit,has?p.getInt("grid",Cloud.MISSING):Cloud.MISSING,true);
-            v.setTextViewText(R.id.soc_unit," ");
+            v.setTextViewText(R.id.soc,has&&soc>=0&&soc<=100?inlineUnit(Integer.toString(soc),"%",false):"—");
+            v.setTextColor(R.id.soc,has&&soc>=0&&soc<=20?0xffffaa80:0xffa9ebcb);
+            metric(v,R.id.pv,has?p.getInt("pv",Cloud.MISSING):Cloud.MISSING,false);
+            metric(v,R.id.load,has?p.getInt("load",Cloud.MISSING):Cloud.MISSING,false);
+            metric(v,R.id.grid,has?p.getInt("grid",Cloud.MISSING):Cloud.MISSING,true);
             long updated=p.getLong("time",0);
             boolean stale=has&&(!p.getString("error","").isEmpty()||System.currentTimeMillis()-updated>(Store.cloud(c)?900000L:120000L));
             String stamp=has?new java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(updated)):"";
             v.setTextViewText(R.id.status,!has?"Нет данных":(stale?"Данные устарели · ":"Обновлено · ")+stamp);
-            v.setTextColor(R.id.status,stale?Outages.YELLOW:0xffd5dfeb);
-            v.setTextViewText(R.id.actual,actual);v.setTextColor(R.id.actual,actualColor==Outages.GREEN?0xffb3f5d3:actualColor==Outages.RED?0xffffb6b0:0xffd5dfeb);
+            v.setTextColor(R.id.status,stale?Outages.YELLOW:0xffb9c8d8);
+            v.setTextViewText(R.id.actual,actual);v.setTextColor(R.id.actual,actualColor==Outages.GREEN?0xffa9ebcb:actualColor==Outages.RED?0xffffad98:0xffd5dfeb);
             v.setTextViewText(R.id.voltage,!Store.cloud(c)&&fresh&&p.contains("volts")?Math.round(p.getFloat("volts",0))+" В":"Напряжение —");
             boolean known=actualColor!=Outages.GRAY;boolean on=actualColor==Outages.GREEN;
             v.setImageViewResource(R.id.plug,!known?R.drawable.plug_unknown:on?R.drawable.plug_on:R.drawable.plug_off);
             String plan=schedule.line.replace("По графику: ","График: ").replace("возможно свет","возможен свет");
-            v.setTextViewText(R.id.schedule_state,plan);v.setTextColor(R.id.schedule_state,schedule.color==Outages.GREEN?0xffb3f5d3:schedule.color==Outages.RED?0xffffb6b0:schedule.color==Outages.YELLOW?0xfff8dca0:0xffd5dfeb);
+            v.setTextViewText(R.id.schedule_state,plan);v.setTextColor(R.id.schedule_state,schedule.color==Outages.GREEN?0xffa9ebcb:schedule.color==Outages.RED?0xffffad98:schedule.color==Outages.YELLOW?0xfff6d99c:0xffd5dfeb);
             EventLabel event=EventLabel.from(schedule.next);
             v.setTextViewText(R.id.event_time,event.time);
             v.setTextViewText(R.id.schedule_next,event.label);
             v.setTextViewText(R.id.countdown,event.countdown(java.time.ZonedDateTime.now(Outages.KYIV)));
-            v.setTextColor(R.id.event_time,event.label.startsWith("Отключение")?0xffffb6b0:event.label.startsWith("Включение")?0xffb3f5d3:event.label.startsWith("Возможен")?0xfff8dca0:0xfff2f7ff);
+            v.setTextColor(R.id.event_time,event.label.startsWith("Отключение")?0xffffad98:event.label.startsWith("Включение")?0xffa9ebcb:event.label.startsWith("Возможен")?0xfff6d99c:0xfff2f7ff);
             Intent open=new Intent(c,MainActivity.class);open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
             v.setOnClickPendingIntent(R.id.root,PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
             v.setOnClickPendingIntent(R.id.refresh,Store.cloud(c)?PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE):PendingIntent.getBroadcast(c,id,new Intent(c,LiveWidget.class).setAction(REFRESH),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
             m.updateAppWidget(id,v);
         }
     }
-    static void metric(RemoteViews v,int valueId,int unitId,int n,boolean signed){boolean valid=n!=Cloud.MISSING;String s=valid?compact(n,signed):"—";int space=s.lastIndexOf(' ');v.setTextViewText(valueId,space<0?s:s.substring(0,space));v.setTextViewText(unitId,space<0?"":s.substring(space+1));}
+    static CharSequence inlineUnit(String number,String unit,boolean separate){
+        if(unit.isEmpty())return number;
+        String gap=separate?"\u202F":"";
+        android.text.SpannableString s=new android.text.SpannableString(number+gap+unit);
+        int start=number.length(),end=s.length();
+        s.setSpan(new android.text.style.RelativeSizeSpan(0.54f),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new android.text.style.TypefaceSpan("sans-serif"),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
+    static void metric(RemoteViews v,int valueId,int n,boolean signed){
+        String s=compact(n,signed);int space=s.lastIndexOf(' ');
+        v.setTextViewText(valueId,space<0?s:inlineUnit(s.substring(0,space),s.substring(space+1),true));
+    }
     static String compact(int n,boolean signed){if(n==Cloud.MISSING)return "—";if(Math.abs((long)n)>=1000)return String.format(java.util.Locale.ROOT,"%s%.2f кВт",signed&&n>0?"+":"",n/1000.0).replace('.',',');return (signed&&n>0?"+":"")+n+" Вт";}
     private void updateAsync(Context c) {
         Context app=c.getApplicationContext();PendingResult result=goAsync();
