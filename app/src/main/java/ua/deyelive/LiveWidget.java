@@ -23,7 +23,11 @@ public class LiveWidget extends AppWidgetProvider {
             metric(v,R.id.load,R.id.load_unit,has?p.getInt("load",Cloud.MISSING):Cloud.MISSING,false);
             metric(v,R.id.grid,R.id.grid_unit,has?p.getInt("grid",Cloud.MISSING):Cloud.MISSING,true);
             v.setTextViewText(R.id.soc_unit,"заряд");
-            v.setTextViewText(R.id.status,Store.status(c));
+            long updated=p.getLong("time",0);
+            boolean stale=has&&(!p.getString("error","").isEmpty()||System.currentTimeMillis()-updated>(Store.cloud(c)?900000L:120000L));
+            String stamp=has?new java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(updated)):"";
+            v.setTextViewText(R.id.status,!has?"Нет данных":(stale?"Данные устарели · ":"Обновлено · ")+stamp);
+            v.setTextColor(R.id.status,stale?Outages.YELLOW:0xffa7b8cc);
             v.setTextViewText(R.id.actual,actual);v.setTextColor(R.id.actual,actualColor);
             v.setTextViewText(R.id.voltage,!Store.cloud(c)&&fresh&&p.contains("volts")?Math.round(p.getFloat("volts",0))+" В · факт":"Нет свежего напряжения");
             boolean known=actualColor!=Outages.GRAY;boolean on=actualColor==Outages.GREEN;
@@ -36,7 +40,6 @@ public class LiveWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.schedule_next,event.label);
             v.setTextViewText(R.id.countdown,event.countdown(java.time.ZonedDateTime.now(Outages.KYIV)));
             v.setTextColor(R.id.event_time,event.label.startsWith("Отключение")?Outages.RED:event.label.startsWith("Включение")?Outages.GREEN:event.label.startsWith("Возможен")?Outages.YELLOW:0xfff2f7ff);
-            v.setTextViewText(R.id.schedule_info,schedule.info);
             Intent open=new Intent(c,MainActivity.class);open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
             v.setOnClickPendingIntent(R.id.root,PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
             v.setOnClickPendingIntent(R.id.refresh,Store.cloud(c)?PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE):PendingIntent.getBroadcast(c,id,new Intent(c,LiveWidget.class).setAction(REFRESH),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
