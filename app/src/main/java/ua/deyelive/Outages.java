@@ -19,15 +19,17 @@ final class Outages {
         try{int code=h.getResponseCode();if(code!=200)throw new IOException("HTTP "+code);
         try(InputStream in=h.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>2000000)throw new IOException("Большой ответ");out.write(b,0,n);}return out.toString("UTF-8");}}finally{h.disconnect();}
     }
-    static synchronized void refresh(Context c){
-        SharedPreferences p=prefs(c);int g=group(c);if(g==0)return;long now=System.currentTimeMillis();long last=p.getLong("attempt",0);if(now>=last&&now-last<300000)return;
+    static void refresh(Context c){refresh(c,false);}
+    static synchronized boolean refresh(Context c,boolean force){
+        SharedPreferences p=prefs(c);int g=group(c);if(g==0)return true;long now=System.currentTimeMillis();long last=p.getLong("attempt",0);if(!force&&now>=last&&now-last<300000)return !p.contains("error")&&p.getLong("checked",0)>0;
         p.edit().putLong("attempt",now).apply();LocalDate date=LocalDate.now(KYIV);
         try{
             String today=ScheduleParser.parse(fetch(URL),g,date);
             p.edit().putString("day",date.toString()).putString("today",today).putLong("checked",System.currentTimeMillis()).remove("error").apply();
             try{String tomorrow=ScheduleParser.parse(fetch(URL+"?next"),g,date.plusDays(1));p.edit().putString("tomorrowDay",date.plusDays(1).toString()).putString("tomorrow",tomorrow).apply();}
             catch(Exception e){p.edit().remove("tomorrowDay").remove("tomorrow").apply();}
-        }catch(Exception e){p.edit().putString("error","Источник недоступен").apply();}
+            return true;
+        }catch(Exception e){p.edit().putString("error","Источник недоступен").apply();return false;}
     }
     static class View {
         String line,next,info,slots="";int color=GRAY,slot;

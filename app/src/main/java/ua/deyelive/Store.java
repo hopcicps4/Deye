@@ -11,10 +11,11 @@ final class Store {
     static synchronized void saveConfig(Context c,String ip,int port,long serial,int unit) {
         prefs(c).edit().remove("time").remove("error").putBoolean("cloud",false).putString("ip",ip).putInt("port",port).putLong("serial",serial).putInt("unit",unit).apply();
     }
-    static synchronized boolean refresh(Context c) {
+    static boolean refresh(Context c){return refresh(c,false);}
+    static synchronized boolean refresh(Context c,boolean force) {
         SharedPreferences p=prefs(c);
         if(!configured(c)) return false;
-        if(p.getLong("time",0)>System.currentTimeMillis()-2000 && p.getString("error","").isEmpty()) return true;
+        if(!force&&p.getLong("time",0)>System.currentTimeMillis()-2000 && p.getString("error","").isEmpty()) return true;
         try {
             if(cloud(c))return Cloud.refresh(c,p);
             int[] r=Solarman.read(p.getString("ip",""),p.getInt("port",8899),p.getLong("serial",0),p.getInt("unit",1),150,42);

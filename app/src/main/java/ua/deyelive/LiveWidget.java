@@ -25,8 +25,10 @@ public class LiveWidget extends AppWidgetProvider {
             long updated=p.getLong("time",0);
             boolean stale=has&&(!p.getString("error","").isEmpty()||System.currentTimeMillis()-updated>(Store.cloud(c)?900000L:120000L));
             String stamp=has?new java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(updated)):"";
-            v.setTextViewText(R.id.status,!has?"Нет данных":(stale?"Данные устарели · ":"Обновлено · ")+stamp);
-            v.setTextColor(R.id.status,stale?Outages.YELLOW:0xffe0e9f4);
+            String notice=RefreshJob.notice(c);
+            boolean pending=RefreshJob.pending(c);
+            v.setTextViewText(R.id.status,pending?"Обновление…":!notice.isEmpty()?notice:!has?"Нет данных":(stale?"Данные устарели · ":"Обновлено · ")+stamp);
+            v.setTextColor(R.id.status,pending?0xffc3e3fa:stale||!notice.isEmpty()?Outages.YELLOW:0xffe0e9f4);
             v.setTextViewText(R.id.actual,actual);v.setTextColor(R.id.actual,actualColor==Outages.GREEN?0xffa9ebcb:actualColor==Outages.RED?0xffffad98:0xffd5dfeb);
             v.setTextViewText(R.id.voltage,!Store.cloud(c)&&fresh&&p.contains("volts")?Math.round(p.getFloat("volts",0))+" В":"Напряжение —");
             boolean known=actualColor!=Outages.GRAY;boolean on=actualColor==Outages.GREEN;
@@ -39,8 +41,14 @@ public class LiveWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.countdown,event.countdown(java.time.ZonedDateTime.now(Outages.KYIV)));
             v.setTextColor(R.id.event_time,event.label.startsWith("Отключение")?0xffffad98:event.label.startsWith("Включение")?0xffa9ebcb:event.label.startsWith("Возможен")?0xfff6d99c:0xfff2f7ff);
             Intent open=new Intent(c,MainActivity.class);open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            v.setOnClickPendingIntent(R.id.root,PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
-            v.setOnClickPendingIntent(R.id.refresh,Store.cloud(c)?PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE):PendingIntent.getBroadcast(c,id,new Intent(c,LiveWidget.class).setAction(REFRESH),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
+            PendingIntent settings=PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            v.setOnClickPendingIntent(R.id.metrics_panel,settings);
+            v.setOnClickPendingIntent(R.id.schedule_panel,settings);
+            Intent refresh=new Intent(c,LiveWidget.class).setAction(REFRESH);
+            PendingIntent reload=PendingIntent.getBroadcast(c,id,refresh,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            v.setOnClickPendingIntent(R.id.refresh_panel,reload);
+            v.setOnClickPendingIntent(R.id.status,reload);
+            v.setOnClickPendingIntent(R.id.refresh,reload);
             m.updateAppWidget(id,v);
         }
     }
@@ -63,5 +71,5 @@ public class LiveWidget extends AppWidgetProvider {
         worker.execute(()->{try{Store.refresh(app);render(app);}finally{if(result!=null)result.finish();}});
     }
     @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){render(c);if(!Store.cloud(c))updateAsync(c);}
-    @Override public void onReceive(Context c,Intent i){if(REFRESH.equals(i.getAction())){updateAsync(c);}else super.onReceive(c,i);}
+    @Override public void onReceive(Context c,Intent i){if(REFRESH.equals(i.getAction())){RefreshJob.request(c);}else super.onReceive(c,i);}
 }

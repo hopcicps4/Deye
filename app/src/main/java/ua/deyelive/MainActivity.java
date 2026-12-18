@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
             if(m.isRequestPinAppWidgetSupported())m.requestPinAppWidget(new ComponentName(this,LiveWidget.class),null,null);
             else Toast.makeText(this,"Главный экран → Виджеты → Deye Live",Toast.LENGTH_LONG).show();
         });
-        text("Только чтение. Wi-Fi: 30 сек; облако: не чаще 5 мин. Разрешите фоновую работу в EMUI. В облачном режиме кнопка ↻ открывает приложение для проверки связи. При потере связи остаются последние данные с временем.",13,MUTED);
+        text("Только чтение. Wi-Fi: 30 сек; облако: не чаще 5 мин. Разрешите фоновую работу в EMUI. Кнопка ↻ обновляет инвертор и график света; для облака действует интервал 5 минут. При потере связи остаются последние данные с временем.",13,MUTED);
         showReading();
     }
     boolean save(){
