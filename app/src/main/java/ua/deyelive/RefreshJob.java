@@ -60,7 +60,7 @@ public final class RefreshJob extends JobService {
         prefs(this).edit().putLong(REQUEST,System.currentTimeMillis()).apply();LiveWidget.render(this);
         WORK.execute(()->{
             try{
-                if(Store.cloud(this)){
+                if(Store.mode(this)==Store.SOLARMAN){
                     long age=System.currentTimeMillis()-Cloud.prefs(this).getLong("attempt",0);
                     run.cloudLimited=age>=0&&age<Cloud.PERIOD;
                 }

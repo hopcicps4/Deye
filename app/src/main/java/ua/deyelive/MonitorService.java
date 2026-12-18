@@ -14,7 +14,7 @@ public class MonitorService extends Service {
         android.content.SharedPreferences p=Store.prefs(this);boolean has=p.getLong("time",0)>0;int soc=p.getInt("soc",Cloud.MISSING);
         String metrics=has?"АКБ "+(soc>=0&&soc<=100?soc+"%":"—")+" · Дом "+LiveWidget.compact(p.getInt("load",Cloud.MISSING),false):"Нет данных";
         Outages.View schedule=Outages.view(this);
-        boolean fresh=has&&!Store.cloud(this)&&p.contains("volts")&&p.getString("error","").isEmpty()&&System.currentTimeMillis()-p.getLong("time",0)<120000;
+        boolean fresh=Store.voltageFresh(this);
         String actual=fresh?(p.getFloat("volts",0)>=100?"Сеть: есть":"Сеть: нет"):"Сеть: не подтверждена";
         Notification.Builder builder=new Notification.Builder(this,"deye_live_silent")
             .setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(card?"Deye Live · "+metrics:"Deye Live · мониторинг")

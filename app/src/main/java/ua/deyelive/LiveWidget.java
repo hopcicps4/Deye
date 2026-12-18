@@ -11,26 +11,26 @@ public class LiveWidget extends AppWidgetProvider {
         AppWidgetManager m=AppWidgetManager.getInstance(c);int[] ids=m.getAppWidgetIds(new ComponentName(c,LiveWidget.class));
         SharedPreferences p=Store.prefs(c);boolean has=p.getLong("time",0)>0;
         Outages.View schedule=Outages.view(c);
-        boolean fresh=has&&p.getString("error","").isEmpty()&&System.currentTimeMillis()-p.getLong("time",0)<120000;
-        String actual=!Store.cloud(c)&&fresh&&p.contains("volts")?(p.getFloat("volts",0)>=100?"Сеть: есть":"Сеть: нет"):"Сеть: —";
-        int actualColor=!Store.cloud(c)&&fresh&&p.contains("volts")?(p.getFloat("volts",0)>=100?Outages.GREEN:Outages.RED):Outages.GRAY;
+        boolean fresh=Store.voltageFresh(c);
+        String actual=fresh?(p.getFloat("volts",0)>=100?"Сеть: есть":"Сеть: нет"):"Сеть: —";
+        int actualColor=fresh?(p.getFloat("volts",0)>=100?Outages.GREEN:Outages.RED):Outages.GRAY;
         for(int id:ids) {
             RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget);
-            int soc=p.getInt("soc",0);
+            int soc=p.getInt("soc",Cloud.MISSING);
             v.setTextViewText(R.id.soc,has&&soc>=0&&soc<=100?inlineUnit(Integer.toString(soc),"%",false):"—");
             v.setTextColor(R.id.soc,has&&soc>=0&&soc<=20?0xffffaa80:0xffa9ebcb);
             metric(v,R.id.pv,has?p.getInt("pv",Cloud.MISSING):Cloud.MISSING,false);
             metric(v,R.id.load,has?p.getInt("load",Cloud.MISSING):Cloud.MISSING,false);
             metric(v,R.id.grid,has?p.getInt("grid",Cloud.MISSING):Cloud.MISSING,true);
             long updated=p.getLong("time",0);
-            boolean stale=has&&(!p.getString("error","").isEmpty()||System.currentTimeMillis()-updated>(Store.cloud(c)?900000L:120000L));
+            boolean stale=has&&(!p.getString("error","").isEmpty()||System.currentTimeMillis()-updated>Store.freshness(c));
             String stamp=has?new java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(updated)):"";
             String notice=RefreshJob.notice(c);
             boolean pending=RefreshJob.pending(c);
             v.setTextViewText(R.id.status,pending?"Обновление…":!notice.isEmpty()?notice:!has?"Нет данных":(stale?"Данные устарели · ":"Обновлено · ")+stamp);
             v.setTextColor(R.id.status,pending?0xffc3e3fa:stale||!notice.isEmpty()?Outages.YELLOW:0xffe0e9f4);
             v.setTextViewText(R.id.actual,actual);v.setTextColor(R.id.actual,actualColor==Outages.GREEN?0xffa9ebcb:actualColor==Outages.RED?0xffffad98:0xffd5dfeb);
-            v.setTextViewText(R.id.voltage,!Store.cloud(c)&&fresh&&p.contains("volts")?Math.round(p.getFloat("volts",0))+" В":"Напряжение —");
+            v.setTextViewText(R.id.voltage,fresh?Math.round(p.getFloat("volts",0))+" В":"Напряжение —");
             boolean known=actualColor!=Outages.GRAY;boolean on=actualColor==Outages.GREEN;
             v.setImageViewResource(R.id.plug,!known?R.drawable.plug_unknown:on?R.drawable.plug_on:R.drawable.plug_off);
             String plan=schedule.line.replace("По графику: ","График: ").replace("возможно свет","возможен свет");
@@ -70,6 +70,6 @@ public class LiveWidget extends AppWidgetProvider {
         Context app=c.getApplicationContext();PendingResult result=goAsync();
         worker.execute(()->{try{Store.refresh(app);render(app);}finally{if(result!=null)result.finish();}});
     }
-    @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){render(c);if(!Store.cloud(c))updateAsync(c);}
+    @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){render(c);if(Store.configured(c)){if(Store.mode(c)==Store.LOCAL)updateAsync(c);else RefreshJob.request(c);}}
     @Override public void onReceive(Context c,Intent i){if(REFRESH.equals(i.getAction())){RefreshJob.request(c);}else super.onReceive(c,i);}
 }

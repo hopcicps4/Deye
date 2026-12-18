@@ -72,6 +72,6 @@ final class Cloud {
         if(time<1000000000000L||time>now+300000L)throw new IOException("Нет корректного времени данных станции");
         int soc=value(r,"batterySoc");if(soc<0||soc>100)soc=MISSING;
         int grid=value(r,"wirePower");if(grid==MISSING)grid=value(r,"gridPower");
-        data.edit().putInt("soc",soc).putInt("pv",value(r,"generationPower")).putInt("load",value(r,"usePower")).putInt("grid",grid).putInt("battery",value(r,"batteryPower")).remove("volts").putLong("time",time).remove("error").apply();return true;
+        data.edit().putInt("soc",soc).putInt("pv",value(r,"generationPower")).putInt("load",value(r,"usePower")).putInt("grid",grid).putInt("battery",value(r,"batteryPower")).remove("volts").remove("voltage_time").putString("source","solarman").putLong("time",time).remove("error").apply();return true;
     }
 }
